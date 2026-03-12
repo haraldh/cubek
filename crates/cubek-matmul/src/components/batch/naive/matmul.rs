@@ -122,20 +122,20 @@ impl<MP: MatmulPrecision> BatchMatmul<(), MP> for NaiveMatmul<MP> {
         }
 
         let line_size = comptime![Ord::max(lhs.line_size(), rhs.line_size())];
-        let mut sum = Line::empty(line_size).fill(<AccG<MP> as Numeric>::from_int(0));
+        // Accumulate in register precision (F32 for BF16/F16 inputs) to avoid
+        // catastrophic precision loss from repeated truncation in the inner loop.
+        let mut sum = Line::empty(line_size).fill(<AccR<MP> as Numeric>::from_int(0));
 
         for k in range_stepped(0u32, k, line_size as u32) {
             let lhs = load_unrolled(&lhs, (m, k), MatrixLayout::RowMajor, line_size);
             let rhs = load_unrolled(&rhs, (k, n), MatrixLayout::ColMajor, line_size);
 
-            sum += Line::cast_from(
-                Line::<AccR<MP>>::cast_from(lhs) * Line::<AccR<MP>>::cast_from(rhs),
-            );
+            sum += Line::<AccR<MP>>::cast_from(lhs) * Line::<AccR<MP>>::cast_from(rhs);
         }
 
         let unroll_sum = line_size != 1usize;
         if unroll_sum {
-            let mut accum = <AccG<MP> as Numeric>::from_int(0);
+            let mut accum = <AccR<MP> as Numeric>::from_int(0);
             // we unroll the loop to sum `vectorization_factor` elements at once, which lets us
             // use SIMD instructions to speed up the computation
             #[unroll]
@@ -143,9 +143,12 @@ impl<MP: MatmulPrecision> BatchMatmul<(), MP> for NaiveMatmul<MP> {
                 accum += sum[v];
             }
 
-            out[(m, n)] = Line::empty(1usize).fill(accum);
+            // Cast to output precision only at the final store to global memory
+            let acc_line = Line::<AccR<MP>>::empty(1usize).fill(accum);
+            out[(m, n)] = Line::cast_from(acc_line);
         } else {
-            out[(m, n)] = Line::empty(1usize).fill(sum[0]);
+            let acc_line = Line::<AccR<MP>>::empty(1usize).fill(sum[0]);
+            out[(m, n)] = Line::cast_from(acc_line);
         }
     }
 }
