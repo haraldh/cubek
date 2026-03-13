@@ -39,7 +39,7 @@ where
     }
 
     fn can_cast_stage_element() -> bool {
-        true
+        false
     }
 
     fn cubedim_resource() -> Result<CubeDimResource, InvalidConfigError> {
