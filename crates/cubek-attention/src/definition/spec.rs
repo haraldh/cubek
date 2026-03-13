@@ -148,7 +148,10 @@ impl AttentionPrecision for bf16 {
     type Key = bf16;
     type Value = bf16;
     type KVTile = bf16;
+    #[cfg(target_os = "macos")]
     type SoftmaxLhs = bf16;
+    #[cfg(not(target_os = "macos"))]
+    type SoftmaxLhs = f32;
     #[cfg(target_os = "macos")]
     type SoftmaxAcc = bf16;
     #[cfg(target_os = "macos")]

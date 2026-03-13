@@ -69,6 +69,23 @@ mod unit {
         include!("blueprint_tests.rs");
         include!("selector_tests.rs");
     }
+
+    #[cfg(any(feature = "rocm", feature = "cuda"))]
+    mod bf16_ty {
+        use super::*;
+        use cubecl::frontend::CubePrimitive;
+        use cubek_attention::definition::AttentionGlobalTypes;
+
+        fn global_dtypes<R: Runtime>(client: &ComputeClient<R>) -> AttentionGlobalTypes {
+            AttentionGlobalTypes::from_single_float_dtype(
+                half::bf16::as_type_native_unchecked(),
+                AttentionGlobalTypes::mask_dtype(client),
+            )
+        }
+
+        include!("blueprint_tests.rs");
+        include!("selector_tests.rs");
+    }
 }
 
 mod blackbox_accelerated {
@@ -138,6 +155,23 @@ mod blackbox_accelerated {
         fn global_dtypes<R: Runtime>(client: &ComputeClient<R>) -> AttentionGlobalTypes {
             AttentionGlobalTypes::from_single_float_dtype(
                 f32::as_type_native_unchecked(),
+                AttentionGlobalTypes::mask_dtype(client),
+            )
+        }
+
+        include!("blueprint_tests.rs");
+        include!("selector_tests.rs");
+    }
+
+    #[cfg(any(feature = "rocm", feature = "cuda"))]
+    mod bf16_ty {
+        use super::*;
+        use cubecl::frontend::CubePrimitive;
+        use cubek_attention::definition::AttentionGlobalTypes;
+
+        fn global_dtypes<R: Runtime>(client: &ComputeClient<R>) -> AttentionGlobalTypes {
+            AttentionGlobalTypes::from_single_float_dtype(
+                half::bf16::as_type_native_unchecked(),
                 AttentionGlobalTypes::mask_dtype(client),
             )
         }
