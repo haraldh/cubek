@@ -1,6 +1,6 @@
 use super::{
     ArgAccumulator, ReduceCoordinate, ReduceCoordinateExpand, ReduceFamily, ReduceInstruction,
-    ReduceRequirements, lowest_coordinate_matching,
+    ReduceRequirements,
 };
 use crate::components::precision::ReducePrecision;
 use cubecl::prelude::*;
@@ -97,7 +97,18 @@ impl<P: ReducePrecision> ReduceInstruction<P> for ArgMin {
 
         let (candidate_item, candidate_coordinate) = if use_planes {
             let candidate_item = plane_min(item);
-            let candidate_coordinate = lowest_coordinate_matching(candidate_item, item, coordinate);
+            // Use less_equal instead of equal to be robust against BF16 precision:
+            // plane_min may return a value that doesn't exactly match any input after
+            // the BF16→F32→fminf→BF16 round-trip on HIP. Since plane_min(items) is
+            // guaranteed >= all items conceptually, less_equal matches exactly the
+            // lanes with the minimum value.
+            let is_min = item.less_equal(candidate_item);
+            let candidate_coordinate = select_many(
+                is_min,
+                coordinate,
+                Line::empty(coordinate.size()).fill(u32::MAX),
+            );
+            let candidate_coordinate = plane_min(candidate_coordinate);
             (candidate_item, candidate_coordinate)
         } else {
             (item, coordinate)
