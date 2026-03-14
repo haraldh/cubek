@@ -104,7 +104,9 @@ fn generate_blueprint<R: Runtime>(
         LineMode::Parallel => problem.vector_size / settings.line_size_input,
         LineMode::Perpendicular => problem.vector_size,
     };
-    let bound_checks = match work_size.is_multiple_of(plane_size as usize) {
+    let bound_checks = match work_size.is_multiple_of(plane_size as usize)
+        && problem.vector_size.is_multiple_of(plane_size as usize * settings.line_size_input)
+    {
         true => BoundChecks::None,
         false => BoundChecks::Mask,
     };
