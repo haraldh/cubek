@@ -34,6 +34,15 @@ impl TestCase {
         for v in input_values.iter() {
             expected += *v;
         }
+        // Account for broadcast dimensions (stride == 0) which repeat elements.
+        let broadcast_factor: usize = self
+            .stride
+            .iter()
+            .zip(self.shape.iter())
+            .filter(|&(&s, _)| s == 0)
+            .map(|(_, &d)| d)
+            .product();
+        expected *= TestDType::from_int(broadcast_factor.max(1) as i64);
         self.run_shared_sum_test(input_values, expected);
     }
 
