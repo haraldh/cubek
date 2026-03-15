@@ -133,9 +133,10 @@ impl<P: ReducePrecision> ReduceInstruction<P> for ArgMin {
     fn merge_line<Out: Numeric>(
         _this: &Self,
         accumulator: Self::AccumulatorItem,
-        _shape_axis_reduce: usize,
+        shape_axis_reduce: usize,
     ) -> Out {
         let line_size = accumulator.0.size().comptime();
+        let max_valid = shape_axis_reduce as u32 - 1;
         if line_size > 1 {
             let mut min = P::EA::max_value();
             let mut coordinate = u32::MAX.runtime();
@@ -152,17 +153,29 @@ impl<P: ReducePrecision> ReduceInstruction<P> for ArgMin {
                     coordinate = acc_coordinate;
                 }
             }
+            // Clamp to valid range [0, shape-1] to prevent OOB from idle-thread
+            // coordinates propagating through the reduce tree.
+            let coordinate = select(coordinate <= max_valid, coordinate, 0u32);
             Out::cast_from(coordinate)
         } else {
-            Out::cast_from(accumulator.1)
+            let coord = u32::cast_from(accumulator.1);
+            let coord = select(coord <= max_valid, coord, 0u32);
+            Out::cast_from(coord)
         }
     }
 
     fn to_output_perpendicular<Out: Numeric>(
         _this: &Self,
         accumulator: Self::AccumulatorItem,
-        _shape_axis_reduce: usize,
+        shape_axis_reduce: usize,
     ) -> Line<Out> {
-        Line::cast_from(accumulator.1)
+        let max_valid = shape_axis_reduce as u32 - 1;
+        let coords = accumulator.1;
+        let clamped = select_many(
+            coords.less_equal(Line::empty(coords.size()).fill(max_valid)),
+            coords,
+            Line::empty(coords.size()).fill(0u32),
+        );
+        Line::cast_from(clamped)
     }
 }
