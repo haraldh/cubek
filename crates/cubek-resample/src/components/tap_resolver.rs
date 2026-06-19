@@ -16,8 +16,7 @@ impl TapResolver {
         tap_idx: usize,
         input: &View<'_, Vector<F, N>, CoordsDynI>,
         out_coord: &CoordsDynI,
-        start_coords: &CoordsDynI,
-        centers: &Sequence<F>,
+        anchor: &Sequence<F>,
         args: &ResampleArgs,
         #[comptime] config: &Resample,
         #[comptime] vectorized_axis: usize,
@@ -32,9 +31,9 @@ impl TapResolver {
         for lane in comptime!(0..num_lanes) {
             let mut in_coord = out_coord.clone();
 
-            map_coord(tap_idx, &mut in_coord, start_coords, args, config, lane);
+            map_coord(tap_idx, &mut in_coord, anchor, args, config, lane);
 
-            let mut lane_weight = Kernel::weight::<F, N>(&in_coord, centers, config, lane);
+            let mut lane_weight = Kernel::weight::<F>(&in_coord, anchor, config, lane);
 
             BoundaryMode::resolve_weight::<F, N>(
                 &mut lane_weight,

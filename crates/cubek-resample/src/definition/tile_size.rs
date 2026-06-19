@@ -1,3 +1,4 @@
+use crate::definition::sequence_arg;
 use cubecl::{
     prelude::*,
     std::{FastDivmod, FastDivmodExpand},
@@ -92,8 +93,8 @@ impl TileSizeLauncher {
 
     pub fn to_launch<R: Runtime>(&self) -> TileSizeLaunch<R> {
         TileSizeLaunch::new(
-            to_sequence::<R, FastDivmod<usize>>(&self.shape),
-            to_sequence::<R, FastDivmod<usize>>(&self.strides),
+            sequence_arg::<R, usize, FastDivmod<usize>>(&self.shape),
+            sequence_arg::<R, usize, FastDivmod<usize>>(&self.strides),
         )
     }
 }
@@ -121,16 +122,4 @@ fn compute_strides(shape: &[usize]) -> SmallVec<[usize; 8]> {
     }
 
     strides
-}
-
-/// Convert a slice of dimensions into a `SequenceArg`.
-fn to_sequence<R: Runtime, T: LaunchArg>(shape: &[usize]) -> SequenceArg<R, T>
-where
-    usize: Into<<T as LaunchArg>::RuntimeArg<R>>,
-{
-    let mut sequence = SequenceArg::new();
-    for dim in shape.iter() {
-        sequence.push((*dim).into());
-    }
-    sequence
 }

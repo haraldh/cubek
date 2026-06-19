@@ -49,15 +49,14 @@ pub fn tile_absolute_coord(
 
 /// Precompute the starting input coordinates and continuous centers.
 #[cube]
-pub fn compute_anchors<F: Float>(
+pub fn compute_anchor<F: Float>(
     out_coord: &CoordsDynI,
     args: &ResampleArgs,
     #[comptime] config: &Resample,
     #[comptime] vectorized_axis: usize,
     #[comptime] num_lanes: usize,
-) -> (CoordsDynI, Sequence<F>) {
-    let mut start_coords = CoordsDynI::new();
-    let mut centers = Sequence::<F>::new();
+) -> Sequence<F> {
+    let mut anchor = Sequence::new();
 
     #[unroll]
     for lane in 0..num_lanes {
@@ -66,7 +65,7 @@ pub fn compute_anchors<F: Float>(
             let resample_axis = config.resample_axes.index(axis_idx);
             let resample_axis_args = args.resample_axes.index(axis_idx);
 
-            let radius = resample_axis_args.window_args.size.div_ceil(2);
+            let radius = resample_axis_args.window_args.size.div_ceil(2) - 1;
 
             let out_pos = out_coord[resample_axis.axis] as usize;
 
@@ -80,24 +79,21 @@ pub fn compute_anchors<F: Float>(
                 .placement_args
                 .map::<F>(lane_out_pos, &resample_axis.placement);
 
-            let center_floored = center.floor();
+            let anchor_coord = center - F::cast_from(radius);
 
-            let start_tap = isize::cast_from(center_floored) - radius as isize + 1;
-
-            start_coords.push(start_tap as i32);
-            centers.push(center);
+            anchor.push(anchor_coord);
         }
     }
 
-    (start_coords, centers)
+    anchor
 }
 
 /// Map output coordinate to input coordinate using precomputed anchors.
 #[cube]
-pub fn map_coord(
+pub fn map_coord<F: Float>(
     tap_idx: usize,
     in_coord: &mut CoordsDynI,
-    start_coords: &CoordsDynI,
+    anchor: &Sequence<F>,
     args: &ResampleArgs,
     #[comptime] config: &Resample,
     #[comptime] lane: usize,
@@ -114,6 +110,7 @@ pub fn map_coord(
 
         let flat_idx = lane * config.num_axes() + axis_idx;
 
-        in_coord[resample_axis.axis] = start_coords[flat_idx] + tap_axis_idx as i32;
+        in_coord[resample_axis.axis] =
+            i32::cast_from(anchor[flat_idx].floor()) + tap_axis_idx as i32;
     }
 }

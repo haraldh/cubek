@@ -1,4 +1,4 @@
-use crate::components::coordinates::{compute_anchors, cube_absolute_coord, tile_absolute_coord};
+use crate::components::coordinates::{compute_anchor, cube_absolute_coord, tile_absolute_coord};
 use crate::components::{resample_instruction::ResampleInstruction, tap_resolver::TapResolver};
 use crate::definition::{Accumulator, Resample, ResampleArgs, TileSize, in_bounds};
 use cubecl::{
@@ -95,10 +95,9 @@ fn accumulate_taps<F: Float, N: Size>(
     #[comptime] vectorized_axis: usize,
     #[comptime] vector_size: usize,
 ) {
-    let num_lanes = config.compute_num_lanes(vectorized_axis, vector_size);
+    let num_lanes = config.calculate_num_lanes(vectorized_axis, vector_size);
 
-    let (start_coords, centers) =
-        compute_anchors::<F>(out_coord, args, config, vectorized_axis, num_lanes);
+    let anchor = compute_anchor::<F>(out_coord, args, config, vectorized_axis, num_lanes);
 
     let num_taps = Resample::calculate_num_taps(args, config);
 
@@ -107,8 +106,7 @@ fn accumulate_taps<F: Float, N: Size>(
             tap_idx,
             input,
             out_coord,
-            &start_coords,
-            &centers,
+            &anchor,
             accumulator,
             args,
             config,
@@ -125,8 +123,7 @@ fn accumulate_tap<F: Float, N: Size>(
     tap_idx: usize,
     input: &View<'_, Vector<F, N>, CoordsDynI>,
     out_coord: &CoordsDynI,
-    start_coords: &CoordsDynI,
-    centers: &Sequence<F>,
+    anchor: &Sequence<F>,
     accumulator: &mut Accumulator<F, N>,
     args: &ResampleArgs,
     #[comptime] config: &Resample,
@@ -140,8 +137,7 @@ fn accumulate_tap<F: Float, N: Size>(
         tap_idx,
         input,
         out_coord,
-        start_coords,
-        centers,
+        anchor,
         args,
         config,
         vectorized_axis,

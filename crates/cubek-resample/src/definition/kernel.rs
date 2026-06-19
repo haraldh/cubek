@@ -51,22 +51,21 @@ impl Kernel {
 #[cube]
 impl Kernel {
     /// Compute the combined weight from already-mapped coordinates across all resample axes.
-    pub fn weight<F: Float, N: Size>(
+    pub fn weight<F: Float>(
         in_coord: &Sequence<i32>,
-        centers: &Sequence<F>,
+        anchor: &Sequence<F>,
         #[comptime] config: &Resample,
         #[comptime] lane: usize,
     ) -> F {
         let mut weight = F::new(1.0);
 
-        let num_axes = comptime!(config.resample_axes.len());
-
-        for axis_idx in comptime!(0..num_axes) {
+        #[unroll]
+        for axis_idx in 0..config.num_axes() {
             let resample_axis = config.resample_axes.index(axis_idx);
 
-            let lane_idx = lane * num_axes + axis_idx;
+            let lane_idx = lane * config.num_axes() + axis_idx;
 
-            weight *= weight_separable::<F>(lane_idx, in_coord, centers, resample_axis);
+            weight *= weight_separable(lane_idx, in_coord, anchor, resample_axis);
         }
 
         weight
@@ -78,14 +77,14 @@ impl Kernel {
 fn weight_separable<F: Float>(
     lane_idx: usize,
     in_coord: &Sequence<i32>,
-    centers: &Sequence<F>,
+    anchor: &Sequence<F>,
     #[comptime] resample_axis: &ResampleAxis,
 ) -> F {
     match resample_axis.kernel {
         Kernel::Zero => F::new(0.0),
         Kernel::Uniform { scale } => F::new(1.0) / F::cast_from(scale),
         Kernel::Linear | Kernel::Cubic { .. } | Kernel::Lanczos { .. } => {
-            let frac = F::cast_from(in_coord[resample_axis.axis]) - centers[lane_idx];
+            let frac = F::cast_from(in_coord[resample_axis.axis]) - anchor[lane_idx];
 
             match resample_axis.kernel {
                 Kernel::Linear => linear_weight::<F>(frac),

@@ -86,7 +86,7 @@ impl Resample {
 
     /// Returns the number of lanes to unroll: `vector_size` if the vectorized axis
     /// is a resampling axis, otherwise `1`.
-    pub fn compute_num_lanes(&self, vectorized_axis: usize, vector_size: usize) -> usize {
+    pub fn calculate_num_lanes(&self, vectorized_axis: usize, vector_size: usize) -> usize {
         let mut is_vectorized = false;
 
         for axis_idx in 0..self.num_axes() {
@@ -132,4 +132,16 @@ impl ResampleAxis {
             placement,
         }
     }
+}
+
+/// Convert a slice of dimensions into a `SequenceArg`.
+pub fn sequence_arg<R: Runtime, D, T: LaunchArg>(shape: &[D]) -> SequenceArg<R, T>
+where
+    D: Copy + Into<<T as LaunchArg>::RuntimeArg<R>>,
+{
+    let mut sequence = SequenceArg::new();
+    for dim in shape.iter() {
+        sequence.push((*dim).into());
+    }
+    sequence
 }
